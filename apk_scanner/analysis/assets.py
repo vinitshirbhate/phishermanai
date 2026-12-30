@@ -7,6 +7,7 @@ from io import BytesIO
 
 from ..limits import MIB
 from .archive import inspect_archive
+from .dex import inspect_dex_references
 from .indicators import describe_capabilities, inspect_strings
 from .manifest import inspect_manifest
 
@@ -23,10 +24,12 @@ def inspect_embedded(bundle):
         limitations = []
         package, permissions = inspect_manifest(inner, stages, limitations, evidence)
         budget = MIB
+        dex_parses_left = 4
         for entry in entries:
             name = entry.filename
+            is_dex = re.fullmatch(r"classes\d*\.dex", name) is not None
             if entry.is_dir() or not (
-                re.fullmatch(r"classes\d*\.dex", name) or name.startswith(("assets/", "res/raw/"))
+                is_dex or name.startswith(("assets/", "res/raw/"))
             ):
                 continue
             read_size = min(entry.file_size, 32768, budget)
@@ -39,6 +42,13 @@ def inspect_embedded(bundle):
                 budget -= len(sample)
                 if not sample.startswith(b"PK\x03\x04"):
                     inspect_strings(sample, name, evidence)
+                if is_dex and dex_parses_left and len(sample) == entry.file_size:
+                    dex_parses_left -= 1
+                    if not inspect_dex_references(sample, name, evidence):
+                        if "DEX_METHOD_TABLE_UNREADABLE" not in limitations:
+                            limitations.append("DEX_METHOD_TABLE_UNREADABLE")
+                elif is_dex and "DEX_METHOD_TABLE_BUDGET_EXCEEDED" not in limitations:
+                    limitations.append("DEX_METHOD_TABLE_BUDGET_EXCEEDED")
         return dict(
             sha256=hashlib.sha256(bundle).hexdigest(),
             package_name=package,
@@ -55,6 +65,7 @@ def inspect_assets(archive, entries, stages, limitations, evidence):
     sampled = 0
     nested = 0
     dex_bytes_left = 8 * MIB
+    dex_parses_left = 8
     stages["assets"] = "complete"
     for entry in entries:
         name = entry.filename
@@ -63,8 +74,17 @@ def inspect_assets(archive, entries, stages, limitations, evidence):
             read_size = min(entry.file_size, MIB, dex_bytes_left)
             if read_size:
                 with archive.open(entry) as stream:
-                    inspect_strings(stream.read(read_size), name, evidence)
-                dex_bytes_left -= read_size
+                    sample = stream.read(read_size)
+                inspect_strings(sample, name, evidence)
+                dex_bytes_left -= len(sample)
+                if dex_parses_left and len(sample) == entry.file_size:
+                    dex_parses_left -= 1
+                    if not inspect_dex_references(sample, name, evidence):
+                        if "DEX_METHOD_TABLE_UNREADABLE" not in limitations:
+                            limitations.append("DEX_METHOD_TABLE_UNREADABLE")
+                    continue
+            if "DEX_METHOD_TABLE_BUDGET_EXCEEDED" not in limitations:
+                limitations.append("DEX_METHOD_TABLE_BUDGET_EXCEEDED")
         if name.startswith("lib/") and name.endswith(".so"):
             native_count += 1
         if entry.is_dir() or not name.startswith(("assets/", "res/raw/")):

@@ -50,6 +50,10 @@ def describe_capabilities(evidence):
         "pin_related_path": "A string resembles a PIN-related API path. Its use is unverified.",
         "sim_related_path": "A string resembles a SIM-information API path. Its use is unverified.",
         "dynamic_loading_reference": "Readable DEX bytes reference a dynamic class loader.",
+        "sms_api_reference": "The DEX method table references an Android SMS send API. Invocation was not established.",
+        "telephony_api_reference": "The DEX method table references a SIM or subscriber information API.",
+        "webview_bridge_reference": "The DEX method table references a WebView JavaScript bridge. Data handling is unverified.",
+        "dynamic_loader_api_reference": "The DEX method table references a dynamic class loader constructor.",
         "embedded": "An embedded archive contains a binary Android manifest.",
         "opaque": "An opaque asset warrants deeper inspection. Its contents are unknown.",
     }
@@ -62,6 +66,8 @@ def describe_capabilities(evidence):
          "SMS permissions and an SMS-related API path occur in the same APK. This suggests possible SMS handling and reporting; data flow is unverified."),
         (("pin_prompt_text", "pin_related_path"),
          "PIN-prompt text and a PIN-related API path occur in the same APK. Investigate possible PIN collection; the link between the two is unverified."),
+        (("sms", "sms_api_reference"),
+         "SMS permissions and an Android SMS send API reference occur in the same APK. Message sending was not observed."),
     )
     for ids, summary in correlations:
         if all(key in evidence for key in ids):
