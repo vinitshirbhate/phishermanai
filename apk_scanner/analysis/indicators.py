@@ -43,6 +43,8 @@ def describe_capabilities(evidence):
         "sms": "The manifest requests SMS access. This does not establish that messages were read or sent.",
         "accessibility": "The manifest declares an accessibility service. Its enablement and use were not observed.",
         "install": "The manifest requests permission to install packages.",
+        "boot_receiver": "A receiver declares a boot intent. Startup execution was not observed.",
+        "device_admin": "A receiver declares Android device administration. Activation was not observed.",
         "pin_prompt_text": "Readable content contains PIN-prompt text. Credential collection is unverified.",
         "sms_related_path": "A string resembles an SMS-related API path. Data transmission is unverified.",
         "pin_related_path": "A string resembles a PIN-related API path. Its use is unverified.",
@@ -51,7 +53,17 @@ def describe_capabilities(evidence):
         "embedded": "An embedded archive contains a binary Android manifest.",
         "opaque": "An opaque asset warrants deeper inspection. Its contents are unknown.",
     }
-    return [
-        {"summary": summary, "evidence_ids": [key]}
+    observations = [
+        {"summary": summary, "evidence_ids": [key], "basis": "static_observation"}
         for key, summary in summaries.items() if key in evidence
     ]
+    correlations = (
+        (("sms", "sms_related_path"),
+         "SMS permissions and an SMS-related API path occur in the same APK. This suggests possible SMS handling and reporting; data flow is unverified."),
+        (("pin_prompt_text", "pin_related_path"),
+         "PIN-prompt text and a PIN-related API path occur in the same APK. Investigate possible PIN collection; the link between the two is unverified."),
+    )
+    for ids, summary in correlations:
+        if all(key in evidence for key in ids):
+            observations.append(dict(summary=summary, evidence_ids=list(ids), basis="static_correlation"))
+    return observations

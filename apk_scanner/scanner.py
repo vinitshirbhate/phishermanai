@@ -22,13 +22,6 @@ def scan(path):
         dex_count, native_count = inspect_assets(archive, entries, stages, limitations, evidence)
 
     signing = signature(path, stages, limitations, evidence)
-    sms = sorted(permissions & {"android.permission.READ_SMS", "android.permission.RECEIVE_SMS",
-                               "android.permission.SEND_SMS"})
-    if sms:
-        evidence["sms"] = {"kind": "manifest_permission", "permissions": sms}
-    if "android.permission.REQUEST_INSTALL_PACKAGES" in permissions:
-        evidence["install"] = {"kind": "manifest_permission",
-                               "permission": "android.permission.REQUEST_INSTALL_PACKAGES"}
     matches = {
         "APK-001": ["sms", "accessibility"] if {"sms", "accessibility"} <= evidence.keys() else [],
         "APK-002": ["install", "opaque"] if {"install", "opaque"} <= evidence.keys() else [],
