@@ -7,8 +7,46 @@ from io import BytesIO
 
 from ..limits import MIB
 from .archive import inspect_archive
-from .indicators import inspect_strings
+from .indicators import describe_capabilities, inspect_strings
 from .manifest import inspect_manifest
+
+
+def inspect_embedded(bundle):
+    """Inspect one readable inner APK without following further archives."""
+    with zipfile.ZipFile(BytesIO(bundle)) as inner:
+        entries = inspect_archive(inner)
+        with inner.open("AndroidManifest.xml") as stream:
+            if stream.read(4) != b"\x03\x00\x08\x00":
+                return None
+        evidence = {}
+        stages = {}
+        limitations = []
+        package, permissions = inspect_manifest(inner, stages, limitations, evidence)
+        budget = MIB
+        for entry in entries:
+            name = entry.filename
+            if entry.is_dir() or not (
+                re.fullmatch(r"classes\d*\.dex", name) or name.startswith(("assets/", "res/raw/"))
+            ):
+                continue
+            read_size = min(entry.file_size, 32768, budget)
+            if read_size < entry.file_size:
+                if "EMBEDDED_STRING_SAMPLING_LIMIT" not in limitations:
+                    limitations.append("EMBEDDED_STRING_SAMPLING_LIMIT")
+            if read_size:
+                with inner.open(entry) as stream:
+                    sample = stream.read(read_size)
+                budget -= len(sample)
+                if not sample.startswith(b"PK\x03\x04"):
+                    inspect_strings(sample, name, evidence)
+        return dict(
+            sha256=hashlib.sha256(bundle).hexdigest(),
+            package_name=package,
+            permissions=sorted(permissions)[:100],
+            evidence=[dict(evidence_id=key, **item) for key, item in evidence.items()],
+            capability_observations=describe_capabilities(evidence),
+            limitations=limitations,
+        )
 
 
 def inspect_assets(archive, entries, stages, limitations, evidence):
@@ -33,6 +71,8 @@ def inspect_assets(archive, entries, stages, limitations, evidence):
             continue
         if sampled >= 128:
             stages["assets"] = "partial"
+            if "ASSET_INSPECTION_BUDGET_EXCEEDED" not in limitations:
+                limitations.append("ASSET_INSPECTION_BUDGET_EXCEEDED")
             continue
         sampled += 1
         with archive.open(entry) as stream:
@@ -40,26 +80,20 @@ def inspect_assets(archive, entries, stages, limitations, evidence):
         if sample.startswith(b"PK\x03\x04"):
             if nested >= 3 or entry.file_size > 2 * MIB:
                 stages["assets"] = "partial"
+                if "ASSET_INSPECTION_BUDGET_EXCEEDED" not in limitations:
+                    limitations.append("ASSET_INSPECTION_BUDGET_EXCEEDED")
                 continue
             nested += 1
             try:
-                bundle = archive.read(entry)
-                with zipfile.ZipFile(BytesIO(bundle)) as inner:
-                    inspect_archive(inner)
-                    metadata = inner.getinfo("AndroidManifest.xml")
-                    with inner.open(metadata) as stream:
-                        binary_xml = stream.read(4) == b"\x03\x00\x08\x00"
-                    if binary_xml:
-                            inner_evidence = {}
-                            package, permissions = inspect_manifest(inner, {}, [], inner_evidence)
-                            key = "embedded" if "embedded" not in evidence else f"embedded_{nested}"
-                            evidence[key] = dict(
-                                kind="embedded_apk", location=name[:255],
-                                sha256=hashlib.sha256(bundle).hexdigest(),
-                                package_name=package, permissions=sorted(permissions)[:100],
-                            )
+                report = inspect_embedded(archive.read(entry))
             except (KeyError, ValueError, zipfile.BadZipFile, OSError):
+                stages["assets"] = "partial"
+                if "NESTED_ARCHIVE_INSPECTION_FAILED" not in limitations:
+                    limitations.append("NESTED_ARCHIVE_INSPECTION_FAILED")
                 continue
+            if report is not None:
+                key = "embedded" if "embedded" not in evidence else f"embedded_{nested}"
+                evidence[key] = dict(kind="embedded_apk", location=name[:255], **report)
             continue
         inspect_strings(sample, name, evidence)
         if len(sample) >= 16384 and not (
@@ -71,7 +105,5 @@ def inspect_assets(archive, entries, stages, limitations, evidence):
             if entropy >= 7.5:
                 evidence.setdefault("opaque", dict(kind="opaque_asset", location=name[:255],
                                                    entropy_bits_per_byte=round(entropy, 3)))
-    if stages["assets"] == "partial":
-        limitations.append("ASSET_INSPECTION_BUDGET_EXCEEDED")
     stages["dex"] = "partial" if dex_count else "not_applicable"
     return dex_count, native_count
