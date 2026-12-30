@@ -1,0 +1,42 @@
+Metadata-Version: 2.4
+Name: model-runnning
+Version: 0.1.0
+Summary: Add your description here
+Requires-Python: >=3.13
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi>=0.115
+Requires-Dist: torch>=2.6
+Requires-Dist: transformers>=4.48
+Requires-Dist: uvicorn[standard]>=0.34
+
+# Phishing text classifier
+
+This project runs [`ealvaradob/bert-finetuned-phishing`](https://huggingface.co/ealvaradob/bert-finetuned-phishing) locally with PyTorch and Transformers. On first use, Transformers downloads the model files and caches them for later runs.
+
+## Set up
+
+```powershell
+uv sync
+```
+
+## Classify text
+
+```powershell
+uv run python main.py "Your account is locked. Verify your password at https://example.com/login"
+```
+
+The command prints the predicted class and scores for each class. You can pass email, SMS, URL, or website text in quotes.
+
+## Run the API
+
+```powershell
+uv run uvicorn api:app --host 0.0.0.0 --port 8080
+```
+
+The first start downloads and loads the model. Open `http://localhost:8080/docs` for interactive API documentation.
+
+Send a request to `POST http://localhost:8080/detect`:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/detect -ContentType "application/json" -Body '{"text":"Your account is locked. Verify your password at https://example.com/login"}'
+```

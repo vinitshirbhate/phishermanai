@@ -1,0 +1,2 @@
+[console_scripts]
+phishing-check = main:main
