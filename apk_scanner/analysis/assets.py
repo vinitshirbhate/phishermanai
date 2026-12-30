@@ -44,9 +44,9 @@ def inspect_embedded(bundle):
                     inspect_strings(sample, name, evidence)
                 if is_dex and dex_parses_left and len(sample) == entry.file_size:
                     dex_parses_left -= 1
-                    if not inspect_dex_references(sample, name, evidence):
-                        if "DEX_METHOD_TABLE_UNREADABLE" not in limitations:
-                            limitations.append("DEX_METHOD_TABLE_UNREADABLE")
+                    reason = inspect_dex_references(sample, name, evidence)
+                    if reason and reason not in limitations:
+                        limitations.append(reason)
                 elif is_dex and "DEX_METHOD_TABLE_BUDGET_EXCEEDED" not in limitations:
                     limitations.append("DEX_METHOD_TABLE_BUDGET_EXCEEDED")
         return dict(
@@ -79,9 +79,9 @@ def inspect_assets(archive, entries, stages, limitations, evidence):
                 dex_bytes_left -= len(sample)
                 if dex_parses_left and len(sample) == entry.file_size:
                     dex_parses_left -= 1
-                    if not inspect_dex_references(sample, name, evidence):
-                        if "DEX_METHOD_TABLE_UNREADABLE" not in limitations:
-                            limitations.append("DEX_METHOD_TABLE_UNREADABLE")
+                    reason = inspect_dex_references(sample, name, evidence)
+                    if reason and reason not in limitations:
+                        limitations.append(reason)
                     continue
             if "DEX_METHOD_TABLE_BUDGET_EXCEEDED" not in limitations:
                 limitations.append("DEX_METHOD_TABLE_BUDGET_EXCEEDED")

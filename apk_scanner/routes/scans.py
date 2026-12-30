@@ -3,6 +3,7 @@ import hashlib
 import tempfile
 import time
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -46,7 +47,16 @@ def accepted(job):
         },
     },
 )
-async def submit(request: Request, token: str = Depends(owner)):
+async def submit(
+    request: Request,
+    token: str = Depends(owner),
+    recovered_from: str | None = None,
+    recovered_kind: Literal["base", "split"] | None = None,
+):
+    if (recovered_from is None) != (recovered_kind is None):
+        raise HTTPException(422, "Provide both recovered_from and recovered_kind for a recovered APK.")
+    if recovered_from is not None:
+        validate_recovery_parent(recovered_from, token)
     now = time.monotonic()
     uploads = sessions[token]["uploads"]
     uploads[:] = [entry for entry in uploads if entry > now - 60]
@@ -83,11 +93,17 @@ async def submit(request: Request, token: str = Depends(owner)):
                     digest.update(chunk)
                     staged.write(chunk)
             sha256 = digest.hexdigest()
+        parent = validate_recovery_parent(recovered_from, token) if recovered_from is not None else None
         if key is not None:
             for job in jobs.values():
                 if job["owner"] == token and job["key"] == key:
-                    if job["report"]["apk_details"]["sha256"] != sha256:
-                        raise HTTPException(409, "This key belongs to a different APK.")
+                    report = job["report"]
+                    if (
+                        report["apk_details"]["sha256"] != sha256
+                        or report.get("recovered_from") != recovered_from
+                        or report.get("recovered_kind") != recovered_kind
+                    ):
+                        raise HTTPException(409, "This key belongs to a different submission.")
                     return accepted(job)
         if len(pending) >= 52 or len(jobs) >= 1000:
             raise HTTPException(503, "Local scan capacity reached.")
@@ -95,6 +111,17 @@ async def submit(request: Request, token: str = Depends(owner)):
         job = {"owner": token, "key": key, "expires": now + report_ttl, "report": dict(
             scan_id=scan_id, scan_type="apk", status="queued", risk_score=None,
             apk_details=dict(sha256=sha256, size_bytes=size))}
+        if parent is not None:
+            if sum(
+                candidate["report"].get("recovered_from") == recovered_from
+                for candidate in jobs.values()
+            ) >= 20:
+                raise HTTPException(409, "The original scan already has 20 linked APKs.")
+            job["expires"] = parent["expires"]
+            job["report"].update(
+                recovered_from=recovered_from, recovered_kind=recovered_kind,
+                recovery_provenance="submitted_by_owner",
+            )
         jobs[scan_id] = job
         task = asyncio.create_task(process(scan_id, path))
         pending.add(task)
@@ -113,13 +140,33 @@ def owned_job(scan_id, token):
     return job
 
 
+def validate_recovery_parent(scan_id, token):
+    parent = owned_job(scan_id, token)
+    if parent["expires"] <= time.monotonic():
+        raise HTTPException(404, "Scan not found.")
+    if parent["report"].get("recovered_from") is not None:
+        raise HTTPException(422, "Link recovered APKs directly to the original scan.")
+    return parent
+
+
 @router.get("/api/v1/scans/{scan_id}")
 async def retrieve(scan_id: str, token: str = Depends(owner)):
-    return owned_job(scan_id, token)["report"]
+    report = owned_job(scan_id, token)["report"]
+    if report.get("recovered_from") is not None:
+        return report
+    children = [
+        {key: child["report"][key] for key in ("scan_id", "status", "recovered_kind")}
+        for child in jobs.values()
+        if child["owner"] == token and child["report"].get("recovered_from") == scan_id
+    ]
+    return dict(report, recovered_apks=children)
 
 
 @router.delete("/api/v1/scans/{scan_id}", status_code=202)
 async def delete(scan_id: str, token: str = Depends(owner)):
     owned_job(scan_id, token)
     del jobs[scan_id]
+    for child_id, child in list(jobs.items()):
+        if child["owner"] == token and child["report"].get("recovered_from") == scan_id:
+            del jobs[child_id]
     return {"status": "deleted"}

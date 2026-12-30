@@ -1,0 +1,17 @@
+{
+  "com.nextbillion.groww": {
+    "publisher": "Groww",
+    "source": "https://groww.in/.well-known/assetlinks.json",
+    "sha256": [
+      "0e4dc597500cb6df89ccab6eeea30b3413cecfeff3b40b0f0c8291463db0223e",
+      "c0b5f2674aedb51802447cf1f161f97decc47f90fd5fa86f2a0da52f28f2d515"
+    ]
+  },
+  "com.zerodha.kite3": {
+    "publisher": "Zerodha Kite",
+    "source": "https://kite.zerodha.com/.well-known/assetlinks.json",
+    "sha256": [
+      "8ac49e2ace647398b898ead0200f52466d95714896b92e8ab4cfaf4a21978822"
+    ]
+  }
+}

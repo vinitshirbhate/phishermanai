@@ -18,7 +18,9 @@ worker_bootstrap = (
 
 def run_worker(path):
     # Supply only OS runtime settings to the parser subprocess.
-    environment = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "JAVA_HOME")
+    environment = {key: os.environ[key] for key in (
+        "PATH", "SYSTEMROOT", "TEMP", "TMP", "JAVA_HOME", "ANDROID_HOME", "ANDROID_SDK_ROOT", "LOCALAPPDATA",
+    )
                    if key in os.environ}
     try:
         result = subprocess.run(
