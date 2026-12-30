@@ -1,0 +1,4 @@
+fastapi
+uvicorn
+python-multipart
+androguard>=4.1,<5

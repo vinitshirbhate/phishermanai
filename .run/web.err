@@ -1,0 +1,13 @@
+Error: spawn EPERM
+    at ChildProcess.spawn (node:internal/child_process:420:11)
+    at spawn (node:child_process:754:9)
+    at fork (node:child_process:172:10)
+    at E:\hackathon\sebi_hackathon\phishermanai_website\node_modules\next\dist\cli\next-dev.js:303:45
+    at new Promise (<anonymous>)
+    at startServer (E:\hackathon\sebi_hackathon\phishermanai_website\node_modules\next\dist\cli\next-dev.js:271:16)
+    at runDevServer (E:\hackathon\sebi_hackathon\phishermanai_website\node_modules\next\dist\cli\next-dev.js:409:23)
+    at Module.nextDev (E:\hackathon\sebi_hackathon\phishermanai_website\node_modules\next\dist\cli\next-dev.js:417:11) {
+  errno: -4048,
+  code: 'EPERM',
+  syscall: 'spawn'
+}

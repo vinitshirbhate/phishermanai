@@ -1,0 +1,5 @@
+INFO:     Started server process [2668]
+INFO:     Waiting for application startup.
+{"time":"2026-12-03 19:26:34,859","level":"INFO","logger":"phishermanai.api","msg":"PhishermanAI API started (demo_mode=True)"}
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)

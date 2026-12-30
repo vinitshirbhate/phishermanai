@@ -1,0 +1,17 @@
+▲ Next.js 16.3.0 (Turbopack)
+- Local:         http://127.0.0.1:3000
+- Network:       http://127.0.0.1:3000
+- Environments: .env
+✓ Ready in 1420ms
+✓ Running next.config.ts took 226ms
+Creating turbopack project {
+  dir: 'E:\\hackathon\\sebi_hackathon\\phishermanai_website',
+  testMode: true
+}
+- Experiments (use with caution):
+  · optimizePackageImports
+
+ GET / 200 in 788ms (next.js: 268ms, application-code: 520ms)
+ GET /docs 404 in 1505ms (next.js: 1343ms, application-code: 162ms)
+ GET / 200 in 195ms (next.js: 9ms, application-code: 186ms)
+[?25h

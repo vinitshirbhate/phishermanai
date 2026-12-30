@@ -19,3 +19,5 @@ samples/
 /phishing_detection/visualizations/
 *.ipynb
 *.pth
+docs/*
+scripts/*
